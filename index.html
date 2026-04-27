@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Smart Lost & Found</title>
+  <style>
+    body {
+      font-family: Arial;
+      background: #f4f6f8;
+      margin: 0;
+    }
+
+    header {
+      background: #2c3e50;
+      color: white;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      box-shadow: 0px 2px 8px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      margin-top: 0;
+      color: #333;
+    }
+
+    input {
+      width: 95%;
+      padding: 8px;
+      margin: 5px 0;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      background: #3498db;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      margin-top: 5px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #2980b9;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: #ecf0f1;
+      margin: 5px 0;
+      padding: 8px;
+      border-radius: 5px;
+    }
+
+    .status-lost { color: red; }
+    .status-claimed { color: green; }
+
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>Smart Lost & Found System</h1>
+</header>
+
+<div class="container">
+
+  <!-- USER -->
+  <div class="card">
+    <h2>Create User</h2>
+    <input id="name" placeholder="Name">
+    <input id="email" placeholder="Email">
+    <input id="phone" placeholder="Phone">
+    <button onclick="createUser()">Create</button>
+    <p id="userOut"></p>
+  </div>
+
+  <!-- LOCATION -->
+  <div class="card">
+    <h2>Add Location</h2>
+    <input id="locName" placeholder="Location">
+    <input id="locDesc" placeholder="Description">
+    <button onclick="addLocation()">Add</button>
+    <p id="locOut"></p>
+  </div>
+
+  <!-- ITEM -->
+  <div class="card">
+    <h2>Report Item</h2>
+    <input id="title" placeholder="Item Title">
+    <input id="desc" placeholder="Description">
+    <input id="userId" placeholder="User ID">
+    <input id="locationId" placeholder="Location ID">
+    <input type="file" id="imageFile">
+    <button onclick="addItem()
+    ">Report</button>
+    <p id="itemOut"></p>
+  </div>
+
+  <!-- CLAIM -->
+  <div class="card">
+    <h2>Claim Item</h2>
+    <input id="claimItemId" placeholder="Item ID">
+    <input id="claimerId" placeholder="User ID">
+    <input id="proof" placeholder="Proof">
+    <button onclick="claimItem()">Claim</button>
+    <p id="claimOut"></p>
+  </div>
+
+  <!-- APPROVE -->
+  <div class="card">
+    <h2>Approve Claim</h2>
+    <input id="claimId" placeholder="Claim ID">
+    <button onclick="approveClaim()">Approve</button>
+    <p id="approveOut"></p>
+  </div>
+
+  <!-- VIEW -->
+  <div class="card">
+    <h2>All Items</h2>
+    <button onclick="getItems()">Load Items</button>
+    <ul id="items"></ul>
+  </div>
+
+</div>
+
+<script>
+
+async function createUser() {
+  let res = await fetch("http://localhost:8080/users", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      name: name.value,
+      email: email.value,
+      phone: phone.value
+    })
+  });
+  let data = await res.json();
+  userOut.innerText = "User ID: " + data._id;
+}
+
+async function addLocation() {
+  let res = await fetch("http://localhost:8080/locations", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      name: locName.value,
+      description: locDesc.value
+    })
+  });
+  let data = await res.json();
+  locOut.innerText = "Location ID: " + data._id;
+}
+
+async function addItem() {
+  const formData = new FormData();
+
+  formData.append("title", title.value);
+  formData.append("description", desc.value);
+  formData.append("category", "General");
+  formData.append("status", "lost");
+  formData.append("reportedBy", userId.value);
+  formData.append("location", locationId.value);
+
+  const fileInput = document.getElementById("imageFile");
+  if (fileInput.files.length > 0) {
+    formData.append("image", fileInput.files[0]);
+  }
+
+  const res = await fetch("http://localhost:8080/items", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await res.json();
+  itemOut.innerText = "Item Added: " + data.title;
+}
+ 
+
+async function claimItem() {
+  let res = await fetch("http://localhost:8080/claims", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      item: claimItemId.value,
+      claimer: claimerId.value,
+      proof: proof.value
+    })
+  });
+  let data = await res.json();
+  claimOut.innerText = "Claim ID: " + data._id;
+}
+
+async function approveClaim() {
+  await fetch("http://localhost:8080/claims/" + claimId.value, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ status: "approved" })
+  });
+  approveOut.innerText = "Claim Approved";
+}
+
+async function getItems() {
+  let res = await fetch("http://localhost:8080/items");
+  let data = await res.json();
+
+  items.innerHTML = "";
+  data.forEach(i => {
+    let li = document.createElement("li");
+    li.innerHTML = `<b>${i.title}</b> → 
+      <span class="${i.status === 'claimed' ? 'status-claimed' : 'status-lost'}">
+      ${i.status}</span>`;
+    items.appendChild(li);
+  });
+}
+
+</script>
+
+</body>
+</html>
